@@ -2347,7 +2347,8 @@ export function createMakerSendTransaction(deps: MakerSendTransactionDeps): Make
               deps.onModelDispatched?.(sessionId, persistUserMessage.clientId);
             }
             if (startCardReply) cancelCardReply = startCardReply(sess);
-            activateTelegramQuestionReply(so[TELEGRAM_QUESTION_ORIGIN], sess);
+            const cancelQuestionReply = activateTelegramQuestionReply(so[TELEGRAM_QUESTION_ORIGIN], sess);
+            if (cancelQuestionReply) cancelCardReply = cancelQuestionReply;
             dispatchProductTurn?.();
             const desktopUser = mainOwnedSendContext?.origin.kind === 'desktop' ||
               (!!persistUserMessage?.clientId && !so.origin && !so.fromMobileClient);

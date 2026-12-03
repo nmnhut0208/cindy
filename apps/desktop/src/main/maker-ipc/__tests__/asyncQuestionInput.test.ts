@@ -2,7 +2,7 @@ import {
   persistAskUserQuestionAttachments,
   sanitizeAskUserDecisionForBroadcast,
 } from '../askUserQuestionAttachments';
-import { hasTelegramQuestionRoute, stampTelegramQuestionAnswer, telegramQuestionOrigin, telegramQuestionAnswerOrigin } from '../telegramQuestionReply';
+import { channelQuestionAnswerOrigin, hasChannelQuestionRoute, hasTelegramQuestionRoute, questionSourceTurn, stampTelegramQuestionAnswer, telegramQuestionOrigin, telegramQuestionAnswerOrigin } from '../telegramQuestionReply';
 import type { SendOrigin } from '@cindy/maker-core';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -40,7 +40,7 @@ function harness() {
     enqueue: vi.fn(), resume: vi.fn(),
   };
   const build = vi.fn(async (params: unknown) => params);
-  const identityDeps = { hasTelegramQuestionRoute, stampTelegramQuestionAnswer, getDeviceLinkInvokeContext: () => undefined, stampSharedTaskInput: (item: unknown) => item,
+  const identityDeps = { hasChannelQuestionRoute, questionSourceTurn, stampTelegramQuestionAnswer, getDeviceLinkInvokeContext: () => undefined, stampSharedTaskInput: (item: unknown) => item,
     stampTrustedDeviceLinkQueuedOrigin: (item: unknown) => item, stampTrustedDesktopQueuedOrigin: (item: unknown) => item,
     stampMobileClientOrigin: (item: unknown) => item, isMobileControllerInvoke: () => false, isDeviceLinkInvoke: () => false,
     readDeviceLinkInvokeSourceDevice: () => undefined };
@@ -116,13 +116,15 @@ it.each(['rejected', 'error', 'held'])('leaves %s admission unconsumed', async (
 
 // Unit regression: an answer after the originating Telegram turn ended starts its own
 // queued turn, even when another input now occupies the session.
-it('queues late Telegram answers with host-only provenance and rejects edited copies', async () => {
+it.each(['telegram', 'feishu'])('queues late %s answers with host-only provenance and rejects edited copies', async channel => {
   const h = harness();
-  const origin = telegramQuestionOrigin(() => {});
+  const origin = channel === 'telegram' ? telegramQuestionOrigin(() => {}) : channelQuestionAnswerOrigin({ kind: 'user' }, () => {});
   await h.run('Answer', origin);
   expect(h.coordinator.steerControlInput).not.toHaveBeenCalled();
   const item = h.coordinator.enqueue.mock.calls[0][1];
-  expect(hasTelegramQuestionRoute(telegramQuestionAnswerOrigin(item))).toBe(true);
+  const queuedOrigin = telegramQuestionAnswerOrigin(item);
+  expect(hasChannelQuestionRoute(queuedOrigin)).toBe(true);
+  expect(hasTelegramQuestionRoute(queuedOrigin)).toBe(channel === 'telegram');
   expect(telegramQuestionAnswerOrigin({ ...item, text: 'unrelated' })).toBeUndefined();
   expect(telegramQuestionAnswerOrigin(JSON.parse(JSON.stringify(item)))).toBeUndefined();
 });

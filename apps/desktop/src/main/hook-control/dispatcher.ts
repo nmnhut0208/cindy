@@ -212,6 +212,7 @@ export interface HookContinuationWatchRequest {
 }
 
 export interface HookRunRequest {
+  sendQuestionReply?: (text: string, key: string) => Promise<void>;
   feishuCardCaller?: CardCaller;
   /** Host-resolved companion channel lane; never accepted from the wire. */
   companionBotId?: string;
@@ -513,6 +514,7 @@ export interface HookDispatcher {
     payload: TaskDispatchPayload,
     send: (m: HookMessage) => boolean,
     feishuCardCaller?: CardCaller,
+    sendQuestionReply?: HookRunRequest['sendQuestionReply'],
   ): void;
   /**
    * 连接握手完成(welcome)后调用: 更新发送函数并补发离线期间积压的 turn.end。
@@ -3008,6 +3010,7 @@ export function createHookDispatcher(deps: HookDispatcherDeps): HookDispatcher {
     payload: TaskDispatchPayload,
     send: (m: HookMessage) => boolean,
     feishuCardCaller?: CardCaller,
+    sendQuestionReply?: HookRunRequest['sendQuestionReply'],
   ): void {
     if (!accountActive) return;
     const admittedGeneration = accountGeneration;
@@ -3191,6 +3194,7 @@ export function createHookDispatcher(deps: HookDispatcherDeps): HookDispatcher {
             ...(source ? { source } : {}),
             ...(payload.source?.userText !== undefined ? { userText: payload.source.userText } : {}),
             ...(feishuCardCaller ? { feishuCardCaller } : {}),
+            ...(sendQuestionReply ? { sendQuestionReply } : {}),
             ...(autoReviewReplyTarget ? { autoReviewReplyTarget } : {}),
             ...(groupHistoryAccess ? { groupHistoryAccess } : {}),
           },

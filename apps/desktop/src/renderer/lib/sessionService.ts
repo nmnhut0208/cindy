@@ -414,7 +414,7 @@ export async function rewindPreview(
 export async function rewindCommit(
   sessionId: string,
   clientId: string,
-  opts?: { requireLatestUser?: boolean; stopIfRunning?: boolean; allowFileRestore?: boolean },
+  opts?: { requireLatestUser?: boolean; stopIfRunning?: boolean; allowFileRestore?: boolean; confirmedBatchClientIds?: readonly string[] },
 ): Promise<Session> {
   return wrap(
     makerApiFor(sessionId).rewindCommit(sessionId, clientId, opts) as Promise<Session>,

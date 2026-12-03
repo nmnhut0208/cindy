@@ -7844,6 +7844,7 @@ const MessageItem = memo(function MessageItem({
             dispatchRoute={message.dispatchRoute}
             sourcePlugin={message.sourcePlugin}
             delivery={message.delivery}
+            queuedBatchHeadClientId={message.queuedBatchHeadClientId}
             goalBadge={message.goalBadge}
             blockedByGhost={message.blockedByGhost}
             inputNotice={message.inputNotice}

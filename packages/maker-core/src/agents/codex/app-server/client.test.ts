@@ -380,6 +380,45 @@ describe('AppServerClient auth invalidation', () => {
   });
 });
 
+describe('AppServerClient non-object JSON lines', () => {
+  // A line like `4` is valid JSON but not a JSON-RPC envelope; `'id' in 4` threw from the
+  // transport callback and took the whole main process down. The line must be skipped while
+  // the in-flight request and later notifications on the same connection keep working.
+  it.each([
+    ['4', 'number'],
+    ['null', 'null'],
+    ['"banner"', 'string'],
+    ['true', 'boolean'],
+    ['[{"id":1,"result":{}}]', 'array'],
+  ])('skips %s and keeps the connection usable', async (line, type) => {
+    const transport = new FakeTransport();
+    const warn = vi.fn();
+    const testLogger: Logger = { ...logger, warn, child: () => testLogger };
+    const onTransportError = vi.fn();
+    const onNotification = vi.fn();
+    const client = new AppServerClient({ createTransport: () => transport, logger: testLogger, onTransportError });
+    client.onNotification('test/notification', onNotification);
+    client.start();
+    const response = client.request('test/read', {}, { timeoutMs: 1_000 });
+
+    try {
+      expect(() => transport.emitLine(line)).not.toThrow();
+      // Only the top-level type is logged, never the raw line.
+      expect(warn).toHaveBeenCalledExactlyOnceWith('invalid JSON-RPC envelope', { type });
+
+      const { id } = JSON.parse(transport.lines[0]!) as { id: number };
+      transport.emitLine({ id, result: { ok: true } });
+      await expect(response).resolves.toEqual({ ok: true });
+      transport.emitLine({ method: 'test/notification', params: { after: true } });
+      expect(onNotification).toHaveBeenCalledExactlyOnceWith({ after: true });
+      expect(onTransportError).not.toHaveBeenCalled();
+    } finally {
+      response.catch(() => undefined);
+      await client.close();
+    }
+  });
+});
+
 describe('AppServerClient close completion', () => {
   it.each([false, true])('shares one close result without losing per-call error policy (failure=%s)', async (fails) => {
     const transport = new FakeTransport();

@@ -758,9 +758,9 @@ export class AppServerClient {
       return;
     }
 
-    let msg: IncomingMessage;
+    let parsed: unknown;
     try {
-      msg = JSON.parse(line) as IncomingMessage;
+      parsed = JSON.parse(line);
     } catch (e) {
       // 非法 JSON: 单行错误不杀 session (server 可能偶尔吐 banner), warn 跳过。
       this.logger.warn('invalid JSON line', {
@@ -769,6 +769,16 @@ export class AppServerClient {
       });
       return;
     }
+
+    // 合法 JSON 也可能不是对象 (数字、null、字符串、数组): 对它们用 `in` 会同步抛 TypeError,
+    // 越过 transport 回调把主进程带崩。与非法 JSON 一样只跳过这一行, 只记顶层类型不回显原文。
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+      this.logger.warn('invalid JSON-RPC envelope', {
+        type: parsed === null ? 'null' : Array.isArray(parsed) ? 'array' : typeof parsed,
+      });
+      return;
+    }
+    const msg = parsed as IncomingMessage;
 
     // 三类区分 (jsonrpc_lite.rs untagged enum 顺序: Request → Notification → Response → Error)
     // - id 存在 + method 存在 → ServerRequest
